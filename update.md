@@ -91,6 +91,64 @@
 
 **Cumulative: 2.5M tokens**
 
+### Run 6: Doubled Weight Caps (2x Experiment)
+
+**Configuration change**: W_bidir cap 400,000 (was 200,000), W_future cap 1,000,000 (was 500,000)
+
+Training from scratch with 2x weight capacity to test if model was capacity-limited.
+
+| Step | Train Rank | Train Top-1 | Oracle Rank | Oracle Top-1 | W_bidir nnz | W_future nnz | tok/s |
+|------|------------|-------------|-------------|--------------|-------------|--------------|-------|
+| 150k | 7.0 | 22.5% | 7.0 | 23.4% | 400,000 | 1,024,055 | 36 |
+| 300k | 5.0 | 25.1% | 5.0 | 27.0% | 400,657 | 1,050,056 | 37 |
+| 450k | 6.0 | 25.6% | 6.0 | 27.0% | 400,000 | 1,023,156 | 38 |
+| 600k | 5.0 | 26.9% | 5.0 | 28.8% | 400,000 | 1,038,814 | 39 |
+| 750k | 5.0 | 26.5% | 5.0 | 28.6% | 400,000 | 1,076,599 | 39 |
+| **900k** | **5.0** | **27.1%** | **5.0** | **28.7%** | 400,000 | 1,054,764 | 39 |
+
+**Tokens trained**: 900k (limited by 1M token dataset)
+
+#### Comparison: 1x vs 2x Caps at ~1M tokens
+
+| Metric | 1x Caps @ 1M | 2x Caps @ 900k |
+|--------|--------------|----------------|
+| Train Rank | 5.0 | 5.0 |
+| Train Top-1 | 26.6% | 27.1% |
+| Oracle Rank | 4.0 | 5.0 |
+| Oracle Top-1 | 29.0% | 28.7% |
+| Throughput | 44 tok/s | 39 tok/s |
+| W_bidir | 200k | 400k |
+| W_future | 517k | 1.05M |
+
+**Conclusion**: 2x capacity provides no improvement - similar accuracy but 11% slower throughput. The model does not appear to be capacity-limited at these weight caps.
+
+### Run 7: Halved Weight Caps (0.5x Experiment)
+
+**Configuration change**: W_bidir cap 100,000 (was 200,000), W_future cap 250,000 (was 500,000)
+
+Training from scratch with 0.5x weight capacity to test minimum required capacity.
+
+| Step | Train Rank | Train Top-1 | Oracle Rank | Oracle Top-1 | W_bidir nnz | W_future nnz | tok/s |
+|------|------------|-------------|-------------|--------------|-------------|--------------|-------|
+| 100k | 8.0 | 21.7% | 8.0 | 22.0% | 100,000 | 250,903 | 69 |
+| **200k** | **6.0** | **24.4%** | **6.0** | **25.6%** | 100,000 | 250,138 | 69 |
+
+**Tokens trained**: 200k (stopped early)
+
+#### Comparison: 1x vs 0.5x Caps at 200k tokens
+
+| Metric | 1x Caps @ 200k | 0.5x Caps @ 200k |
+|--------|----------------|------------------|
+| Train Rank | 5.0 | 6.0 |
+| Train Top-1 | 25.3% | 24.4% |
+| Oracle Rank | 5.0 | 6.0 |
+| Oracle Top-1 | 26.8% | 25.6% |
+| Throughput | 44 tok/s | 69 tok/s |
+| W_bidir | 200k | 100k |
+| W_future | 526k | 250k |
+
+**Conclusion**: 0.5x capacity is ~1% worse in accuracy but **57% faster** throughput. May be worth the tradeoff for faster iteration.
+
 ## Summary
 
 | Milestone | Train Top-1 | Oracle Top-1 | Notes |
@@ -135,3 +193,5 @@ Prompt: "The princess lived in a tall castle and she"
 3. **Oracle gap**: ~2% gap between train and oracle suggests W_future prediction is reasonable but not perfect
 4. **Weight saturation**: Both matrices hit their caps early and maintained them throughout
 5. **Generation quality**: Text is incoherent, capturing local patterns but lacking global coherence - expected for this simple sparse linear architecture
+6. **Not capacity-limited**: Doubling weight caps (2x experiment) provided no improvement - same accuracy with 11% slower throughput, indicating the bottleneck is elsewhere (architecture, data, or learning dynamics)
+7. **Capacity-accuracy tradeoff**: Halving weight caps (0.5x experiment) loses ~1% accuracy but gains 57% throughput - useful for faster experimentation
